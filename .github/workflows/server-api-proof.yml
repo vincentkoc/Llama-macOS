@@ -1,0 +1,34 @@
+name: Server API credential proof
+
+on:
+  push:
+    branches: [ci/server-api-credentials]
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 8
+      - name: Native toolchain
+        run: |
+          uname -m
+          xcodebuild -version
+          swiftc --version
+      - name: Before and after HTTP credential properties
+        run: python3 .github/api-proof/properties.py
+      - name: Swift formatting
+        run: xcrun swift-format lint --strict Llama/Server/LlamaServerAPI.swift Llama/Server/LlamaServer.swift
+      - name: Build unsigned macOS app
+        run: >
+          xcodebuild -quiet -project Llama.xcodeproj -scheme Llama
+          -configuration Debug -destination 'generic/platform=macOS'
+          -derivedDataPath .build/DerivedData
+          -clonedSourcePackagesDirPath .build/SourcePackages
+          -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution
+          CODE_SIGNING_ALLOWED=NO build
