@@ -1,0 +1,41 @@
+name: Cache directory cleanup proof
+
+on:
+  push:
+    branches: [ci/cache-directory-cleanup]
+
+permissions:
+  contents: read
+
+jobs:
+  proof:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 8
+      - name: Native toolchain
+        run: |
+          uname -m
+          xcodebuild -version
+          swiftc --version
+      - name: Reproduce deletion race on baseline
+        run: |
+          set +e
+          python3 .github/cleanup-proof/run.py baseline
+          result=$?
+          set -e
+          test "$result" -eq 17
+      - name: Preserve concurrent files with the fix
+        run: python3 .github/cleanup-proof/run.py fixed
+      - name: Swift formatting
+        run: xcrun swift-format lint --strict Llama/HF/HFCache.swift
+      - name: Build unsigned macOS app
+        run: >
+          xcodebuild -quiet -project Llama.xcodeproj -scheme Llama
+          -configuration Debug -destination 'generic/platform=macOS'
+          -derivedDataPath .build/DerivedData
+          -clonedSourcePackagesDirPath .build/SourcePackages
+          -onlyUsePackageVersionsFromResolvedFile -disableAutomaticPackageResolution
+          CODE_SIGNING_ALLOWED=NO build
