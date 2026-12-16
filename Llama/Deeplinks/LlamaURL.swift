@@ -1,10 +1,10 @@
 import Foundation
 
 /// Parsed representation of a `llama://` URL.
-///
-/// Only one verb today — `install` — but the URL shape (flat, verb-first) leaves
-/// room for future actions (`load`, `open-settings`, ...) without restructuring.
 enum LlamaURL: Equatable {
+  /// `llama://discover` opens recommendations without choosing a model.
+  case discover
+
   /// `llama://install?repo={org}/{repo}[&quant={label}]`
   case install(repo: String, quant: String?)
 
@@ -48,6 +48,12 @@ enum LlamaURL: Equatable {
     else { return nil }
 
     switch host {
+    case "discover":
+      // Accept the trailing slash some URL handlers add, but no payload.
+      let link = url.absoluteString.lowercased()
+      let discover = "\(scheme)://discover"
+      guard link == discover || link == discover + "/" else { return nil }
+      return .discover
     case "install":
       return parseInstall(query: comps.queryItems ?? [])
     default:

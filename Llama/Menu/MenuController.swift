@@ -52,6 +52,7 @@ final class MenuController: NSObject, NSMenuDelegate {
   private var renderedManagedIds: Set<String> = []
 
   private var hintPopover: HintPopover?
+  private var pendingWelcome: DispatchWorkItem?
 
   /// A download has finished that the user hasn't seen yet (i.e. hasn't opened
   /// the menu since). Drives the checkmark badge on the icon; cleared the next
@@ -121,15 +122,29 @@ final class MenuController: NSObject, NSMenuDelegate {
     statusItem.button?.performClick(nil)
   }
 
+  /// Recommendations live on the model list, not on an installed model's page.
+  func openDiscover() {
+    pendingWelcome?.cancel()
+    if !isMenuOpen {
+      openMenu()
+    } else if selectedModelId != nil || isInstalledListExpanded {
+      selectedModelId = nil
+      isInstalledListExpanded = false
+      rebuildMenuIfPossible()
+    }
+  }
+
   private func showWelcomeIfNeeded() {
     guard !UserSettings.hasSeenWelcome else { return }
 
     // Show after a short delay to ensure the status item is visible
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+    let welcome = DispatchWorkItem { [weak self] in
       guard let self else { return }
       self.showHint("Hello, I'm Llama")
       UserSettings.hasSeenWelcome = true
     }
+    pendingWelcome = welcome
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.5, execute: welcome)
   }
 
   /// Shows a short speech-bubble message anchored to the menu bar icon.
@@ -240,6 +255,9 @@ final class MenuController: NSObject, NSMenuDelegate {
 
   func menuWillOpen(_ menu: NSMenu) {
     guard menu === statusItem.menu else { return }
+    // Don't reopen after dismissal if several links arrived before the first click.
+    NSObject.cancelPreviousPerformRequests(
+      withTarget: self, selector: #selector(performOpenMenu), object: nil)
     isMenuOpen = true
     // Opening the menu is the user seeing what finished -- clear the checkmark.
     // (A still-active download keeps its arrow: that's derived live from state.)

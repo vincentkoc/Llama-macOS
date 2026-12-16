@@ -118,7 +118,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     // Opt into launch-at-login by default on first launch (one-time; respects a
     // later opt-out in Settings).
-    LaunchAtLogin.enableOnFirstLaunch()
+    // A link to browse recommendations isn't a request to run at login.
+    if !pendingURLs.contains(where: { LlamaURL.parse($0) == .discover }) {
+      LaunchAtLogin.enableOnFirstLaunch()
+    }
 
     // Set up automatic updates using Sparkle framework
     // Skip starting the updater for debug builds to avoid false update prompts

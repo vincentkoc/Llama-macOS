@@ -1,9 +1,9 @@
 import Foundation
 import os.log
 
-/// Consumes `llama://` URLs and turns them into `ModelManager` downloads.
+/// Routes `llama://` URLs to the menu or the model installer.
 ///
-/// Design notes:
+/// Install links:
 ///   - Silent start: the download just begins in the background. User clicks
 ///     the menu bar icon to see progress. No auto-popup — browser already
 ///     showed a "Open in Llama?" prompt, so no extra confirmation here
@@ -24,6 +24,8 @@ final class DeeplinkHandler {
     }
 
     switch parsed {
+    case .discover:
+      MenuController.shared?.openDiscover()
     case .install(let repo, let quant):
       // Deeplinks fire with the menu closed, so announce progress via a hint bubble.
       install(repo: repo, quant: quant, announce: true)
